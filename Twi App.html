@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Twi">
+<meta name="theme-color" content="#10b981">
+<title>🇬🇭 Twi Lernen</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; padding: 0; background: #f8fafc; }
+#root { min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── STORAGE ──────────────────────────────────────────────────────────────────
+const SK = "twi_pro_v1";
+const load = () => { try { const s = localStorage.getItem(SK); return s ? JSON.parse(s) : null; } catch { return null; } };
+const save = (d) => { try { localStorage.setItem(SK, JSON.stringify(d)); } catch {} };
+const defState = () => ({ xp: 0, streak: 0, lastDate: null, mastered: {}, quizBest: {} });
+
+// ─── ALL VOCABULARY ───────────────────────────────────────────────────────────
+const ALL_UNITS = [
+  // ── A1: PERSONALPRONOMEN ────────────────────────────────────────────────────
+  {
+    id:"a1_pronouns", level:"A1", title:"Personalpronomen", emoji:"👤", color:"#FF6B6B",
+    words:[
+      {tw:"Me",          de:"Ich",                    pron:"mɛ",           img:"👤"},
+      {tw:"Wo",          de:"Du",                     pron:"wɔ",           img:"👥"},
+      {tw:"Ɔno",         de:"Er / Sie / Es",           pron:"ɔnɔ",          img:"🔹"},
+      {tw:"Yɛn",         de:"Wir",                    pron:"jɛn",          img:"👨‍👩‍👧"},
+      {tw:"Mo",          de:"Ihr",                    pron:"mɔ",           img:"👥"},
+      {tw:"Wɔn",         de:"Sie (Plural)",            pron:"wɔn",          img:"👨‍👨‍👦"},
+      {tw:"Me de",       de:"Mein / Meine",            pron:"mɛ dɛ",        img:"✋"},
+      {tw:"Wo de",       de:"Dein / Deine",            pron:"wɔ dɛ",        img:"☝️"},
+      {tw:"Ɔno de",      de:"Sein / Ihr (weibl.)",     pron:"ɔnɔ dɛ",       img:"🔹"},
+      {tw:"Yɛn de",      de:"Unser / Unsere",          pron:"jɛn dɛ",       img:"🤝"},
+      {tw:"Mo de",       de:"Euer / Eure",             pron:"mɔ dɛ",        img:"👐"},
+      {tw:"Wɔn de",      de:"Ihr (Plural)",            pron:"wɔn dɛ",       img:"👐"},
+      {tw:"Me ho",       de:"Mich (Reflexiv)",         pron:"mɛ hɔ",        img:"👆"},
+      {tw:"Wo ho",       de:"Dich (Reflexiv)",         pron:"wɔ hɔ",        img:"👆"},
+      {tw:"Ne ho",       de:"Sich",                   pron:"nɛ hɔ",        img:"👆"},
+    ],
+    sentences:[
+      {tw:"Me din de Kofi.",             de:"Ich heiße Kofi."},
+      {tw:"Wo firi he?",                 de:"Woher kommst du?"},
+      {tw:"Ɔno na ɔwɔ Ghana.",           de:"Er/Sie ist aus Ghana."},
+      {tw:"Yɛn kɔ fie.",                 de:"Wir gehen nach Hause."},
+      {tw:"Mo aba ha.",                  de:"Ihr seid hier angekommen."},
+    ]
+  },
+  // ── A1: BEGRÜSSUNGEN ────────────────────────────────────────────────────────
+  {
+    id:"a1_greet", level:"A1", title:"Begrüßungen", emoji:"👋", color:"#FF8C61",
+    words:[
+      {tw:"Maakye",          de:"Guten Morgen",              pron:"maː-tʃɛ",       img:"🌅"},
+      {tw:"Maaha",           de:"Guten Mittag",              pron:"maː-ha",        img:"🌞"},
+      {tw:"Maadwo",          de:"Guten Abend",               pron:"maː-dʊ",        img:"🌙"},
+      {tw:"Ete sɛn?",        de:"Wie geht's?",               pron:"ɛ-tɛ sɛn",      img:"🙂"},
+      {tw:"Ɛyɛ",             de:"Es geht gut",               pron:"ɛjɛ",           img:"😊"},
+      {tw:"Mepa wo kyɛw",    de:"Bitte / Entschuldigung",    pron:"mɛ-pa wɔ tʃɛw", img:"🫶"},
+      {tw:"Meda wo ase",     de:"Danke",                     pron:"mɛ-da wɔ a-sɛ", img:"🙏"},
+      {tw:"Meda wo ase paa", de:"Vielen Dank",               pron:"...pa",         img:"🙏"},
+      {tw:"Yɛ frɛ wo sɛn?",  de:"Wie heißt du?",             pron:"jɛ frɛ wɔ sɛn", img:"😀"},
+      {tw:"Me din de...",    de:"Ich heiße...",              pron:"mɛ din dɛ",     img:"😀"},
+      {tw:"Nante yie",       de:"Auf Wiedersehen / Pass auf dich auf", pron:"nan-tɛ jiɛ", img:"👋"},
+      {tw:"Daabi",           de:"Nein",                      pron:"da-bi",         img:"❌"},
+      {tw:"Aane",            de:"Ja",                        pron:"a-nɛ",          img:"✅"},
+      {tw:"Dabi dabi",       de:"Vielleicht",                pron:"da-bi da-bi",   img:"🤔"},
+      {tw:"Minte aseɛ",      de:"Ich verstehe nicht",        pron:"min-tɛ a-sɛ",   img:"🤷"},
+      {tw:"Ka bɔɔso",        de:"Sprich langsamer",          pron:"ka bɔ-ɔ-sɔ",   img:"🐢"},
+      {tw:"Wofiri he?",      de:"Woher kommst du?",          pron:"wɔ-fi-ri hɛ",   img:"🌍"},
+      {tw:"Wo adi mfe sɛn?", de:"Wie alt bist du?",          pron:"wɔ a-di m-fɛ sɛn", img:"🎂"},
+      {tw:"Afei",            de:"Auf Wiedersehen",           pron:"a-fɛi",         img:"✌️"},
+      {tw:"Akwaaba",         de:"Willkommen",                pron:"a-kʷa-ba",      img:"🎉"},
+      {tw:"Yɛbɛhyia bio",   de:"Bis später",                pron:"jɛ-bɛ-hja bi-ɔ", img:"🕐"},
+    ],
+    sentences:[
+      {tw:"Maakye! Ete sɛn?",            de:"Guten Morgen! Wie geht's?"},
+      {tw:"Ɛyɛ, meda wo ase.",           de:"Es geht gut, danke."},
+      {tw:"Me din de Ama.",              de:"Ich heiße Ama."},
+      {tw:"Minte aseɛ, ka bɔɔso.",       de:"Ich verstehe nicht, sprich langsamer."},
+      {tw:"Wofiri Ghana?",               de:"Kommst du aus Ghana?"},
+    ]
+  },
+  // ── A1: WICHTIGE VERBEN ──────────────────────────────────────────────────────
+  {
+    id:"a1_verbs", level:"A1", title:"Wichtige Verben", emoji:"⚡", color:"#4ECDC4",
+    words:[
+      {tw:"Yɛ",          de:"Sein / Machen",         pron:"jɛ",           img:"🌟"},
+      {tw:"Wɔ",          de:"Haben / Sich befinden", pron:"wɔ",           img:"✋"},
+      {tw:"Ba",          de:"Kommen",                pron:"ba",           img:"🏃"},
+      {tw:"Kɔ",          de:"Gehen",                 pron:"kɔ",           img:"🚶"},
+      {tw:"Hunu",        de:"Sehen",                 pron:"hu-nu",        img:"👁️"},
+      {tw:"Nim",         de:"Wissen / Kennen",       pron:"nim",          img:"🧠"},
+      {tw:"Pɛ",          de:"Wollen / Mögen",        pron:"pɛ",           img:"💪"},
+      {tw:"Tumi",        de:"Können",                pron:"tu-mi",        img:"💡"},
+      {tw:"Sɛ",          de:"Müssen / Sollen",       pron:"sɛ",           img:"⚠️"},
+      {tw:"Kyerɛ",       de:"Sprechen / Zeigen",     pron:"tʃɛ-rɛ",       img:"🗣️"},
+      {tw:"Di",          de:"Essen",                 pron:"di",           img:"🍽️"},
+      {tw:"Nom",         de:"Trinken",               pron:"nɔm",          img:"🥤"},
+      {tw:"Gyina",       de:"Stehen",                pron:"dʒi-na",       img:"🧍"},
+      {tw:"Tena",        de:"Sitzen / Wohnen",       pron:"tɛ-na",        img:"🪑"},
+      {tw:"Da",          de:"Schlafen / Liegen",     pron:"da",           img:"😴"},
+      {tw:"Sore",        de:"Aufstehen",             pron:"sɔ-rɛ",        img:"⬆️"},
+      {tw:"Gye",         de:"Nehmen / Empfangen",    pron:"dʒɛ",          img:"🤲"},
+      {tw:"Ma",          de:"Geben",                 pron:"ma",           img:"🎁"},
+      {tw:"Kyerɛ aseɛ",  de:"Erklären / Übersetzen", pron:"tʃɛ-rɛ a-sɛ", img:"💬"},
+      {tw:"Ti",          de:"Hören / Zuhören",       pron:"ti",           img:"👂"},
+    ],
+    sentences:[
+      {tw:"Me firi Germany.",            de:"Ich komme aus Deutschland."},
+      {tw:"Me nim Twi kakra.",           de:"Ich kann ein bisschen Twi."},
+      {tw:"Me pɛ sɛ mekofi.",            de:"Ich möchte gehen."},
+      {tw:"Wo tumi di?",                 de:"Kannst du essen?"},
+      {tw:"Mekyerɛ Twi.",                de:"Ich spreche Twi."},
+    ]
+  },
+  // ── A1: ZAHLEN ───────────────────────────────────────────────────────────────
+  {
+    id:"a1_num", level:"A1", title:"Zahlen 1–1000", emoji:"🔢", color:"#45B7D1",
+    words:[
+      {tw:"Baako",       de:"Eins",           pron:"ba-kɔ",        img:"1️⃣"},
+      {tw:"Mienu",       de:"Zwei",           pron:"mi-ɛ-nu",      img:"2️⃣"},
+      {tw:"Miɛnsa",      de:"Drei",           pron:"mi-ɛn-sa",     img:"3️⃣"},
+      {tw:"Ɛnan",        de:"Vier",           pron:"ɛ-nan",        img:"4️⃣"},
+      {tw:"Enum",        de:"Fünf",           pron:"ɛ-num",        img:"5️⃣"},
+      {tw:"Nsia",        de:"Sechs",          pron:"n-sia",        img:"6️⃣"},
+      {tw:"Nson",        de:"Sieben",         pron:"n-sɔn",        img:"7️⃣"},
+      {tw:"Nwɔtwe",      de:"Acht",           pron:"n-wɔ-tʃɛ",     img:"8️⃣"},
+      {tw:"Nkron",       de:"Neun",           pron:"n-krɔn",       img:"9️⃣"},
+      {tw:"Du",          de:"Zehn",           pron:"du",           img:"🔟"},
+      {tw:"Dubaako",     de:"Elf",            pron:"du-ba-kɔ",     img:"🔢"},
+      {tw:"Duminenu",    de:"Zwölf",          pron:"du-mi-nɛ-nu",  img:"🔢"},
+      {tw:"Dumiɛnsa",    de:"Dreizehn",       pron:"du-mi-ɛn-sa",  img:"🔢"},
+      {tw:"Dunum",       de:"Fünfzehn",       pron:"du-num",       img:"🔢"},
+      {tw:"Aduonu",      de:"Zwanzig",        pron:"a-dʊ-ɔ-nu",    img:"💯"},
+      {tw:"Aduasa",      de:"Dreißig",        pron:"a-dʊ-a-sa",    img:"🔢"},
+      {tw:"Aduanan",     de:"Vierzig",        pron:"a-dʊ-a-nan",   img:"🔢"},
+      {tw:"Aduonum",     de:"Fünfzig",        pron:"a-dʊ-ɔ-num",   img:"🔢"},
+      {tw:"Aduosia",     de:"Sechzig",        pron:"a-dʊ-ɔ-sia",   img:"🔢"},
+      {tw:"Aduɔson",     de:"Siebzig",        pron:"a-dʊ-ɔ-sɔn",   img:"🔢"},
+      {tw:"Aduɔwɔtwe",   de:"Achtzig",        pron:"a-dʊ-ɔ-wɔ-tʃɛ",img:"🔢"},
+      {tw:"Aduokron",    de:"Neunzig",        pron:"a-dʊ-ɔ-krɔn",  img:"🔢"},
+      {tw:"Ɔha",         de:"Hundert",        pron:"ɔ-ha",         img:"💯"},
+      {tw:"Ɔha mienu",   de:"Zweihundert",    pron:"ɔ-ha mi-ɛ-nu", img:"🔢"},
+      {tw:"Ɔpepem",      de:"Tausend",        pron:"ɔ-pɛ-pɛm",     img:"🔢"},
+      {tw:"Hwee",        de:"Null",           pron:"hʷɛɛ",         img:"0️⃣"},
+      {tw:"Fa",          de:"Halb",           pron:"fa",           img:"½"},
+    ],
+    sentences:[
+      {tw:"Me wɔ mfe aduonu.",           de:"Ich bin zwanzig Jahre alt."},
+      {tw:"Eyi too sika enum.",          de:"Das kostet fünf (Cedi)."},
+      {tw:"Ma me mienu.",                de:"Gib mir zwei."},
+    ]
+  },
+  // ── A1: FARBEN ───────────────────────────────────────────────────────────────
+  {
+    id:"a1_colors", level:"A1", title:"Farben", emoji:"🎨", color:"#96CEB4",
+    words:[
+      {tw:"Kɔkɔɔ",      de:"Rot",          pron:"kɔ-kɔ-ɔ",    img:"🔴"},
+      {tw:"Bibire",      de:"Schwarz",      pron:"bi-bi-rɛ",   img:"⚫"},
+      {tw:"Fitaa",       de:"Weiß",         pron:"fi-taa",     img:"⚪"},
+      {tw:"Ɔsrane",      de:"Gelb",         pron:"ɔ-sra-nɛ",   img:"🟡"},
+      {tw:"Ɛwɔ nkakra",  de:"Grün",         pron:"ɛ-wɔ nka-kra",img:"🟢"},
+      {tw:"Bluu",        de:"Blau",         pron:"bluː",       img:"🔵"},
+      {tw:"Ahaban kɔkɔɔ",de:"Orange",       pron:"a-ha-ban kɔ-kɔ-ɔ",img:"🟠"},
+      {tw:"Pinkyii",     de:"Rosa / Pink",  pron:"pink-jii",   img:"🩷"},
+      {tw:"Akokɔ sradeɛ",de:"Braun",        pron:"a-kɔ-kɔ sra-dɛ",img:"🟤"},
+      {tw:"Grey",        de:"Grau",         pron:"grɛi",       img:"🩶"},
+      {tw:"Purpoo",      de:"Lila / Violett",pron:"pur-poo",   img:"🟣"},
+    ],
+    sentences:[
+      {tw:"Me tɔ ntama kɔkɔɔ.",          de:"Ich kaufe ein rotes Tuch."},
+      {tw:"Sunsum no yɛ fitaa.",          de:"Das Weiß ist schön."},
+      {tw:"Wo pɛ hwan? Bluu?",           de:"Was magst du? Blau?"},
+    ]
+  },
+  // ── A1: FAMILIE ──────────────────────────────────────────────────────────────
+  {
+    id:"a1_family", level:"A1", title:"Familie", emoji:"👨‍👩‍👧", color:"#FF9FF3",
+    words:[
+      {tw:"Agya",        de:"Vater",              pron:"a-dʒa",         img:"👨"},
+      {tw:"Maame",       de:"Mutter",             pron:"ma-mɛ",         img:"👩"},
+      {tw:"Onua (barima)",de:"Bruder",            pron:"ɔ-nua ba-ri-ma",img:"👦"},
+      {tw:"Onua (baa)",  de:"Schwester",          pron:"ɔ-nua ba",      img:"👧"},
+      {tw:"Ba",          de:"Kind",               pron:"ba",            img:"👶"},
+      {tw:"Nana",        de:"Großvater / Großmutter",pron:"na-na",      img:"👴"},
+      {tw:"Wofa",        de:"Onkel",              pron:"wɔ-fa",         img:"🧔"},
+      {tw:"Eno",         de:"Tante",              pron:"ɛ-nɔ",          img:"👩"},
+      {tw:"Abusua",      de:"Familie",            pron:"a-bu-sua",      img:"👨‍👩‍👧"},
+      {tw:"Ɔbarima",     de:"Mann / Junge",       pron:"ɔ-ba-ri-ma",    img:"👨"},
+      {tw:"Ɔbaa",        de:"Frau / Mädchen",     pron:"ɔ-ba",          img:"👩"},
+      {tw:"Akosa",       de:"Frauenname (Fr.)",   pron:"a-kɔ-sa",       img:"🌸"},
+      {tw:"Kwame",       de:"Männername (Sa.)",   pron:"kʷa-mɛ",        img:"⭐"},
+      {tw:"Yɛn abusua", de:"Unsere Familie",     pron:"jɛn a-bu-sua",  img:"🏠"},
+    ],
+    sentences:[
+      {tw:"Me agya din de Kwame.",       de:"Mein Vater heißt Kwame."},
+      {tw:"Me maame yɛ adwumawuraase.", de:"Meine Mutter ist Hausfrau."},
+      {tw:"Me wɔ onua mienu.",           de:"Ich habe zwei Geschwister."},
+      {tw:"Yɛn abusua yɛ kɛse.",        de:"Unsere Familie ist groß."},
+    ]
+  },
+  // ── A2: ESSEN & TRINKEN ──────────────────────────────────────────────────────
+  {
+    id:"a2_food", level:"A2", title:"Essen & Trinken", emoji:"🍽️", color:"#FFA07A",
+    words:[
+      {tw:"Aduane",      de:"Essen / Speise",      pron:"a-dʊ-a-nɛ",   img:"🍽️"},
+      {tw:"Ɛnsuo",       de:"Wasser",              pron:"ɛn-suɔ",       img:"💧"},
+      {tw:"Akoko",       de:"Huhn",                pron:"a-kɔ-kɔ",      img:"🍗"},
+      {tw:"Nanka",       de:"Fisch",               pron:"nan-ka",       img:"🐟"},
+      {tw:"Borɔdeɛ",     de:"Kochbanane",          pron:"bɔ-rɔ-dɛ",     img:"🍌"},
+      {tw:"Ɛmo",         de:"Reis",                pron:"ɛ-mɔ",         img:"🍚"},
+      {tw:"Fufu",        de:"Fufu (Gericht)",      pron:"fu-fu",        img:"🥣"},
+      {tw:"Banku",       de:"Banku (Gericht)",     pron:"ban-ku",       img:"🥣"},
+      {tw:"Kelewele",    de:"Gebratene Kochbanane",pron:"kɛ-lɛ-wɛ-lɛ",  img:"🍢"},
+      {tw:"Sobolo",      de:"Hibiskustee",         pron:"sɔ-bɔ-lɔ",     img:"🍵"},
+      {tw:"Milo",        de:"Milo (Kakaogetränk)", pron:"mi-lɔ",        img:"☕"},
+      {tw:"Bɛrɛ",        de:"Frucht / Obst",       pron:"bɛ-rɛ",        img:"🍎"},
+      {tw:"Ɔbɛ",         de:"Palmöl / Palmsuppe",  pron:"ɔ-bɛ",         img:"🥘"},
+      {tw:"Nkate",       de:"Erdnuss",             pron:"nka-tɛ",       img:"🥜"},
+      {tw:"Kontomire",   de:"Taro-Blätter",        pron:"kɔn-tɔ-mi-rɛ", img:"🌿"},
+      {tw:"Akpeteshie",  de:"Palmschnaps",         pron:"ak-pɛ-tɛ-ʃiɛ", img:"🥃"},
+    ],
+    sentences:[
+      {tw:"Me pɛ fufu.",                 de:"Ich mag Fufu."},
+      {tw:"Ma me ɛnsuo.",                de:"Gib mir Wasser."},
+      {tw:"Aduane no yɛ dɛ.",           de:"Das Essen ist lecker."},
+      {tw:"Wo pɛ aduane bɛn?",          de:"Was möchtest du essen?"},
+    ]
+  },
+  // ── A2: ZEIT & TAGE ──────────────────────────────────────────────────────────
+  {
+    id:"a2_time", level:"A2", title:"Zeit & Tage", emoji:"⏰", color:"#98D8C8",
+    words:[
+      {tw:"Dwen",        de:"Stunde / Uhr",        pron:"dʷɛn",         img:"⏰"},
+      {tw:"Sɛnkye",      de:"Minute",              pron:"sɛn-tʃɛ",      img:"⏱️"},
+      {tw:"Ɛnnɛ",        de:"Heute",               pron:"ɛn-nɛ",        img:"📅"},
+      {tw:"Ɛnnɛ anɔpa",  de:"Heute Morgen",        pron:"ɛn-nɛ a-nɔ-pa",img:"🌅"},
+      {tw:"Nnora",       de:"Gestern",             pron:"n-nɔ-ra",      img:"📅"},
+      {tw:"Ɔkyena",      de:"Morgen (Tag)",        pron:"ɔ-tʃɛ-na",     img:"📅"},
+      {tw:"Ɔkwan",       de:"Woche",              pron:"ɔ-kʷan",        img:"📆"},
+      {tw:"Bosome",      de:"Monat",              pron:"bɔ-sɔ-mɛ",      img:"📆"},
+      {tw:"Afe",         de:"Jahr",               pron:"a-fɛ",          img:"📆"},
+      {tw:"Dwowda",      de:"Montag",             pron:"dʷɔ-da",        img:"📅"},
+      {tw:"Benada",      de:"Dienstag",           pron:"bɛ-na-da",      img:"📅"},
+      {tw:"Wukuda",      de:"Mittwoch",           pron:"wu-ku-da",      img:"📅"},
+      {tw:"Yawda",       de:"Donnerstag",         pron:"ja-da",         img:"📅"},
+      {tw:"Fida",        de:"Freitag",            pron:"fi-da",         img:"📅"},
+      {tw:"Memeneda",    de:"Samstag",            pron:"mɛ-mɛ-nɛ-da",   img:"📅"},
+      {tw:"Kwasida",     de:"Sonntag",            pron:"kʷa-si-da",     img:"📅"},
+      {tw:"Anɔpa",       de:"Morgen / Vormittag", pron:"a-nɔ-pa",       img:"🌄"},
+      {tw:"Awia",        de:"Mittag",             pron:"a-wia",         img:"☀️"},
+      {tw:"Anadwo",      de:"Abend / Nacht",      pron:"a-na-dʊ",       img:"🌙"},
+    ],
+    sentences:[
+      {tw:"Ɛ yɛ dwen anum.",             de:"Es ist fünf Uhr."},
+      {tw:"Ɛnnɛ yɛ Dwowda.",            de:"Heute ist Montag."},
+      {tw:"Ɔkyena yɛ bɛkɔ.",            de:"Morgen werden wir gehen."},
+      {tw:"Me pɛ sɛ meda Kwasida.",     de:"Ich schlafe gerne am Sonntag."},
+    ]
+  },
+  // ── A2: KÖRPER & GESUNDHEIT ──────────────────────────────────────────────────
+  {
+    id:"a2_body", level:"A2", title:"Körper & Gesundheit", emoji:"🏥", color:"#FFB3BA",
+    words:[
+      {tw:"Yadeɛ",       de:"Krankheit",           pron:"ja-dɛ",        img:"🤒"},
+      {tw:"Ayaresafoɔ",  de:"Arzt / Ärztin",       pron:"a-ja-rɛ-sa-fɔ",img:"👨‍⚕️"},
+      {tw:"Yɛn ho",      de:"Gesundheit",           pron:"jɛn hɔ",       img:"💚"},
+      {tw:"Ayoa",        de:"Schmerz",              pron:"a-jɔ-a",       img:"😣"},
+      {tw:"Firaw",       de:"Fieber",               pron:"fi-rɔ",        img:"🌡️"},
+      {tw:"Hwidie",      de:"Husten",               pron:"hʷi-diɛ",      img:"🤧"},
+      {tw:"Ahunahuna",   de:"Erkältung",            pron:"a-hu-na-hu-na",img:"🤒"},
+      {tw:"Ti",          de:"Kopf",                 pron:"ti",           img:"🤕"},
+      {tw:"Anibere",     de:"Auge",                 pron:"a-ni-bɛ-rɛ",   img:"👁️"},
+      {tw:"Ano",         de:"Mund",                 pron:"a-nɔ",         img:"👄"},
+      {tw:"Nsa",         de:"Hand",                 pron:"nsa",          img:"✋"},
+      {tw:"Nan",         de:"Fuß / Bein",           pron:"nan",          img:"🦶"},
+      {tw:"Koma",        de:"Herz",                 pron:"kɔ-ma",        img:"❤️"},
+      {tw:"Funu",        de:"Bauch",                pron:"fu-nu",        img:"🫃"},
+      {tw:"Akyi",        de:"Rücken",               pron:"a-tʃi",        img:"🔙"},
+    ],
+    sentences:[
+      {tw:"Me ti yɛ me ya.",             de:"Ich habe Kopfschmerzen."},
+      {tw:"Me wɔ firaw.",                de:"Ich habe Fieber."},
+      {tw:"Me pɛ sɛ mekɔ ayaresabea.",  de:"Ich möchte zum Arzt gehen."},
+    ]
+  },
+  // ── A2: WOHNEN & ORTE ────────────────────────────────────────────────────────
+  {
+    id:"a2_places", level:"A2", title:"Wohnen & Orte", emoji:"🏠", color:"#C3B1E1",
+    words:[
+      {tw:"Fie",         de:"Haus / Zuhause",      pron:"fiɛ",          img:"🏠"},
+      {tw:"Aserekyi",    de:"Zimmer",              pron:"a-sɛ-rɛ-tʃi",  img:"🚪"},
+      {tw:"Kurom",       de:"Stadt / Dorf",        pron:"ku-rɔm",       img:"🏙️"},
+      {tw:"Kwan",        de:"Straße / Weg",        pron:"kʷan",         img:"🛣️"},
+      {tw:"Edwabea",     de:"Markt",               pron:"ɛ-dʷa-bɛ-a",   img:"🛒"},
+      {tw:"Sukuu",       de:"Schule",              pron:"su-kuu",       img:"🏫"},
+      {tw:"Asɔre",       de:"Kirche",              pron:"a-sɔ-rɛ",      img:"⛪"},
+      {tw:"Aban",        de:"Regierungsgebäude",   pron:"a-ban",        img:"🏛️"},
+      {tw:"Dwa",         de:"Laden / Geschäft",    pron:"dʷa",          img:"🏪"},
+      {tw:"Faako",       de:"Ort / Platz",         pron:"fa-kɔ",        img:"📍"},
+      {tw:"Adwumabea",   de:"Arbeitsplatz",        pron:"a-dʷu-ma-bɛ-a",img:"💼"},
+      {tw:"Nhyiamu",     de:"Treffpunkt",          pron:"n-hja-mu",     img:"🤝"},
+    ],
+    sentences:[
+      {tw:"Me fi fie.",                  de:"Ich komme von zu Hause."},
+      {tw:"Sukuu no wɔ he?",             de:"Wo ist die Schule?"},
+      {tw:"Yɛkɔ edwabea.",              de:"Wir gehen zum Markt."},
+    ]
+  },
+  // ── B1: ALLTAG & REISEN ──────────────────────────────────────────────────────
+  {
+    id:"b1_travel", level:"B1", title:"Alltag & Reisen", emoji:"✈️", color:"#74B9FF",
+    words:[
+      {tw:"Kwan",        de:"Reise / Weg",         pron:"kʷan",         img:"✈️"},
+      {tw:"Kwasiada",    de:"Urlaub / Feiertag",   pron:"kʷa-sia-da",   img:"🏖️"},
+      {tw:"Sikakokoo",   de:"Geld",                pron:"si-ka-kɔ-kɔɔ", img:"💰"},
+      {tw:"Tumi",        de:"Ticket / Erlaubnis",  pron:"tu-mi",        img:"🎫"},
+      {tw:"Kɔ mu",       de:"Einsteigen",          pron:"kɔ mu",        img:"🚂"},
+      {tw:"Fi mu",       de:"Aussteigen",          pron:"fi mu",        img:"🚉"},
+      {tw:"Kwan so",     de:"Unterwegs",           pron:"kʷan sɔ",      img:"🛣️"},
+      {tw:"Hyia",        de:"Treffen / Begegnen",  pron:"hja",          img:"🤝"},
+      {tw:"Dan mu",      de:"Im Zimmer / Drinnen", pron:"dan mu",       img:"🏨"},
+      {tw:"Ɛha",         de:"Hier",                pron:"ɛ-ha",         img:"📍"},
+      {tw:"Ɛhɔ",         de:"Dort",                pron:"ɛ-hɔ",         img:"👉"},
+      {tw:"Hena?",       de:"Wer?",                pron:"hɛ-na",        img:"🤷"},
+      {tw:"Ɛhe?",        de:"Wo?",                 pron:"ɛ-hɛ",         img:"📍"},
+      {tw:"Ɛbɛn?",       de:"Welche/r/s?",         pron:"ɛ-bɛn",        img:"🤔"},
+      {tw:"Ɛhe nti?",    de:"Warum?",              pron:"ɛ-hɛ n-ti",    img:"❓"},
+      {tw:"Sɛn?",        de:"Wie?",                pron:"sɛn",          img:"💭"},
+    ],
+    sentences:[
+      {tw:"Me kwan yɛ atɛntɛn.",        de:"Meine Reise ist lang."},
+      {tw:"Mrekɔ Accra.",                de:"Ich gehe nach Accra."},
+      {tw:"Ɛha yɛ fɛ pa ara.",          de:"Hier ist es sehr schön."},
+      {tw:"Wo hyia hwan?",              de:"Wen triffst du?"},
+    ]
+  },
+  // ── B1: GEFÜHLE & MEINUNGEN ──────────────────────────────────────────────────
+  {
+    id:"b1_emotions", level:"B1", title:"Gefühle & Meinungen", emoji:"😊", color:"#FFCBA4",
+    words:[
+      {tw:"Anigyeɛ",     de:"Freude / Glück",      pron:"a-ni-dʒɛ",     img:"😄"},
+      {tw:"Awerɛhow",    de:"Traurigkeit / Trauer", pron:"a-wɛ-rɛ-hɔ",  img:"😢"},
+      {tw:"Abufuw",      de:"Wut / Ärger",         pron:"a-bu-fʊ",      img:"😠"},
+      {tw:"Anidaso",     de:"Hoffnung",            pron:"a-ni-da-sɔ",   img:"🌟"},
+      {tw:"Hu",          de:"Angst haben",         pron:"hu",           img:"😨"},
+      {tw:"Kasa",        de:"Sprechen / Reden",    pron:"ka-sa",        img:"🗣️"},
+      {tw:"Meda wo ase", de:"Ich bin dankbar",     pron:"mɛ-da wɔ a-sɛ",img:"🙏"},
+      {tw:"Me pɛ",       de:"Ich mag",             pron:"mɛ pɛ",        img:"❤️"},
+      {tw:"Mepɛ",        de:"Ich will / möchte",   pron:"mɛ-pɛ",        img:"💪"},
+      {tw:"Wɔ me werɛ",  de:"Ich vermisse",        pron:"wɔ mɛ wɛ-rɛ",  img:"💔"},
+      {tw:"Me susu sɛ",  de:"Ich denke, dass...",  pron:"mɛ su-su sɛ",  img:"🤔"},
+      {tw:"Me gye to",   de:"Ich stimme zu",       pron:"mɛ dʒɛ tɔ",    img:"👍"},
+      {tw:"Mngye to",    de:"Ich stimme nicht zu", pron:"mn-dʒɛ tɔ",    img:"👎"},
+      {tw:"Aniwa pa",    de:"Mitgefühl",           pron:"a-ni-wa pa",   img:"🤝"},
+    ],
+    sentences:[
+      {tw:"Me wɔ anigyeɛ paa.",         de:"Ich bin sehr glücklich."},
+      {tw:"Me susu sɛ ɛnyɛ papa.",      de:"Ich denke, das ist nicht gut."},
+      {tw:"Me pɛ wo.",                  de:"Ich mag dich."},
+    ]
+  },
+  // ── B1: GHANA & KULTUR ───────────────────────────────────────────────────────
+  {
+    id:"b1_ghana", level:"B1", title:"Ghana & Kultur", emoji:"🇬🇭", color:"#22c55e",
+    words:[
+      {tw:"Ghana",       de:"Ghana",               pron:"gha-na",       img:"🇬🇭"},
+      {tw:"Accra",       de:"Accra (Hauptstadt)",  pron:"a-kra",        img:"🏙️"},
+      {tw:"Kumasi",      de:"Kumasi",              pron:"ku-ma-si",     img:"🌆"},
+      {tw:"Twi",         de:"Twi (Sprache)",       pron:"tʷi",          img:"🗣️"},
+      {tw:"Akan",        de:"Akan (Volk)",         pron:"a-kan",        img:"🌍"},
+      {tw:"Kente",       de:"Kente-Stoff",         pron:"kɛn-tɛ",       img:"🎨"},
+      {tw:"Adinkra",     de:"Adinkra-Symbole",     pron:"a-din-kra",    img:"🔣"},
+      {tw:"Durbar",      de:"Festversammlung",     pron:"dur-bar",      img:"🎉"},
+      {tw:"Chieftaincy", de:"Häuptlingswesen",     pron:"tʃiːf-tɛn-si", img:"👑"},
+      {tw:"Odwira",      de:"Odwira-Fest",         pron:"ɔ-dʷi-ra",     img:"🎊"},
+      {tw:"Asante",      de:"Aschanti",            pron:"a-san-tɛ",     img:"⭐"},
+      {tw:"Obi nkyere obi agyinade",de:"Man zeigt anderen ihr Schicksal nicht",pron:"...",img:"🌿"},
+      {tw:"Fante",       de:"Fante (Volk)",        pron:"fan-tɛ",       img:"🌊"},
+      {tw:"Highlife",    de:"Highlife (Musikstil)",pron:"haɪ-laɪf",     img:"🎵"},
+      {tw:"Fufu",        de:"Fufu (Nationalgericht)",pron:"fu-fu",      img:"🥣"},
+    ],
+    sentences:[
+      {tw:"Ghana yɛ ɔman fɛfɛ.",        de:"Ghana ist ein schönes Land."},
+      {tw:"Accra yɛ Ghana ofie.",        de:"Accra ist die Hauptstadt Ghanas."},
+      {tw:"Me pɛ kente ntama.",          de:"Ich mag Kente-Stoff."},
+      {tw:"Me kasa Twi.",                de:"Ich spreche Twi."},
+    ]
+  },
+  // ── B1: ALLTAGSVERBEN ────────────────────────────────────────────────────────
+  {
+    id:"b1_verbs2", level:"B1", title:"Alltagsverben", emoji:"🔄", color:"#DDA0DD",
+    words:[
+      {tw:"Yɛ adwuma",   de:"Arbeiten",            pron:"jɛ a-dʷu-ma",  img:"💼"},
+      {tw:"Te ase",      de:"Wohnen / Leben",      pron:"tɛ a-sɛ",      img:"🏠"},
+      {tw:"Pere",        de:"Laufen / Rennen",     pron:"pɛ-rɛ",        img:"🏃"},
+      {tw:"Sua",         de:"Lernen / Studieren",  pron:"sua",          img:"📚"},
+      {tw:"Kenkan",      de:"Lesen",               pron:"kɛn-kan",      img:"📖"},
+      {tw:"Kyerɛw",      de:"Schreiben",           pron:"tʃɛ-rɛ",       img:"✍️"},
+      {tw:"Tɔ",          de:"Kaufen",              pron:"tɔ",           img:"🛍️"},
+      {tw:"Tɔn",         de:"Verkaufen",           pron:"tɔn",          img:"🏷️"},
+      {tw:"Tua",         de:"Bezahlen",            pron:"tua",          img:"💳"},
+      {tw:"Buae",        de:"Öffnen",              pron:"bu-ɛ",         img:"🔓"},
+      {tw:"Pisaa",       de:"Schließen",           pron:"pi-sa",        img:"🔒"},
+      {tw:"Hwɛ",         de:"Schauen / Ansehen",   pron:"hʷɛ",          img:"👀"},
+      {tw:"Di dwene",    de:"Nachdenken",          pron:"di dʷɛ-nɛ",    img:"🤔"},
+      {tw:"Tweri",       de:"Warten",              pron:"tʷɛ-ri",       img:"⏳"},
+      {tw:"Ware",        de:"Heiraten",            pron:"wa-rɛ",        img:"💍"},
+      {tw:"Wo",          de:"Gebären / Zur Welt bringen",pron:"wɔ",     img:"👶"},
+      {tw:"Wu",          de:"Sterben",             pron:"wu",           img:"🕯️"},
+      {tw:"Goru",        de:"Spielen",             pron:"gɔ-ru",        img:"🎮"},
+      {tw:"Serew",       de:"Lachen",              pron:"sɛ-rɔ",        img:"😂"},
+      {tw:"Su",          de:"Weinen",              pron:"su",           img:"😢"},
+    ],
+    sentences:[
+      {tw:"Me pɛ sɛ mesua Twi.",        de:"Ich möchte Twi lernen."},
+      {tw:"Ɔyɛ adwuma Accra.",          de:"Er/Sie arbeitet in Accra."},
+      {tw:"Yɛdi dwene ho.",             de:"Wir denken darüber nach."},
+      {tw:"Me tɔ ntama foforo.",        de:"Ich kaufe ein neues Tuch."},
+    ]
+  },
+];
+
+// ─── HELPER ───────────────────────────────────────────────────────────────────
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+function randFrom(arr, n) { return shuffle(arr).slice(0, n); }
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+function App() {
+  const [prog, setProg] = useState(() => load() || defState());
+  const [view, setView] = useState("home");
+  const [unit, setUnit] = useState(null);
+  const [cardI, setCardI] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [quizQ, setQuizQ] = useState(null);
+  const [imgQ, setImgQ] = useState(null);
+  const [sentQ, setSentQ] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [learnDir, setLearnDir] = useState("tw2de");
+
+  useEffect(() => { save(prog); }, [prog]);
+
+  useEffect(() => {
+    const today = new Date().toDateString();
+    if (prog.lastDate !== today) {
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      const streak = prog.lastDate === y.toDateString() ? prog.streak + 1 : 1;
+      setProg(p => ({ ...p, streak, lastDate: today }));
+    }
+  }, []);
+
+  const showToast = (msg, ok = true) => {
+    setToast({ msg, ok });
+    setTimeout(() => setToast(null), 1800);
+  };
+
+  const addXP = useCallback((n, msg) => {
+    setProg(p => ({ ...p, xp: p.xp + n }));
+    if (msg) showToast(msg);
+  }, []);
+
+  const mastCount = (uid) => {
+    const m = prog.mastered[uid];
+    return m ? Object.keys(m).length : 0;
+  };
+
+  const xpLabel = prog.xp < 300 ? "A1" : prog.xp < 1000 ? "A2" : "B1";
+  const xpPrev = prog.xp < 300 ? 0 : prog.xp < 1000 ? 300 : 1000;
+  const xpNext = prog.xp < 300 ? 300 : prog.xp < 1000 ? 1000 : 5000;
+  const xpPct = Math.min(100, Math.round(((prog.xp - xpPrev) / (xpNext - xpPrev)) * 100));
+
+  const totalWords = ALL_UNITS.reduce((a, u) => a + u.words.length, 0);
+  const totalMastered = ALL_UNITS.reduce((a, u) => a + mastCount(u.id), 0);
+
+  // ── FLASHCARD LOGIC ──────────────────────────────────────────────────────
+  const markCard = (diff) => {
+    if (diff !== "hard") {
+      setProg(p => {
+        const m = { ...(p.mastered[unit.id] || {}) };
+        m[cardI] = diff;
+        return { ...p, xp: p.xp + (diff === "easy" ? 8 : 4), mastered: { ...p.mastered, [unit.id]: m } };
+      });
+    }
+    const next = cardI + 1;
+    if (next >= unit.words.length) {
+      showToast("Alle Karten durch! 🎉");
+      setView("unit");
+    } else { setCardI(next); setFlipped(false); }
+  };
+
+  // ── QUIZ LOGIC ───────────────────────────────────────────────────────────
+  const makeQuiz = (u, dir) => {
+    const d = dir || learnDir;
+    const all = ALL_UNITS.flatMap(x => x.words);
+    const words = shuffle(u.words).slice(0, Math.min(12, u.words.length));
+    const q = words[0];
+    const wrong = shuffle(all.filter(w => w.de !== q.de)).slice(0, 3);
+    const opts = shuffle([q, ...wrong]);
+    setQuizQ({ words, idx: 0, score: 0, answered: null, correct: null, opts, current: q, dir: d });
+  };
+
+  const answerQuiz = (w) => {
+    if (quizQ.answered) return;
+    const ok = w.de === quizQ.current.de;
+    if (ok) addXP(12, "+12 XP ✓");
+    setQuizQ(q => ({ ...q, answered: w, correct: ok, score: ok ? q.score + 1 : q.score }));
+    setTimeout(() => {
+      const ni = quizQ.idx + 1;
+      if (ni >= quizQ.words.length) {
+        setQuizQ(q => ({ ...q, done: true }));
+      } else {
+        const all = ALL_UNITS.flatMap(x => x.words);
+        const nq = quizQ.words[ni];
+        const wrong = shuffle(all.filter(w => w.de !== nq.de)).slice(0, 3);
+        setQuizQ(q => ({ ...q, idx: ni, answered: null, correct: null, current: nq, opts: shuffle([nq, ...wrong]) }));
+      }
+    }, 900);
+  };
+
+  // ── IMAGE QUIZ ───────────────────────────────────────────────────────────
+  const makeImgQuiz = (u) => {
+    const all = ALL_UNITS.flatMap(x => x.words);
+    const pool = shuffle(u.words.filter(w => w.img)).slice(0, Math.min(10, u.words.length));
+    const current = pool[0];
+    const wrong = shuffle(all.filter(w => w.de !== current.de)).slice(0, 3);
+    const opts = shuffle([current, ...wrong]);
+    setImgQ({ pool, idx: 0, score: 0, answered: null, current, opts, done: false });
+  };
+
+  const answerImg = (w) => {
+    if (imgQ.answered) return;
+    const ok = w.de === imgQ.current.de;
+    if (ok) addXP(15, "+15 XP 🖼️");
+    setImgQ(q => ({ ...q, answered: w, correct: ok, score: ok ? q.score + 1 : q.score }));
+    setTimeout(() => {
+      const ni = imgQ.idx + 1;
+      if (ni >= imgQ.pool.length) {
+        setImgQ(q => ({ ...q, done: true }));
+      } else {
+        const all = ALL_UNITS.flatMap(x => x.words);
+        const nc = imgQ.pool[ni];
+        const wrong = shuffle(all.filter(w => w.de !== nc.de)).slice(0, 3);
+        setImgQ(q => ({ ...q, idx: ni, answered: null, correct: null, current: nc, opts: shuffle([nc, ...wrong]) }));
+      }
+    }, 900);
+  };
+
+  // ── SENTENCE BUILDER ─────────────────────────────────────────────────────
+  const makeSentQ = (u) => {
+    const sents = u.sentences || [];
+    if (!sents.length) { showToast("Keine Sätze für diese Unit", false); return; }
+    const s = sents[Math.floor(Math.random() * sents.length)];
+    const parts = s.tw.split(" ");
+    const scrambled = shuffle(parts);
+    setSentQ({ sents, current: s, parts, scrambled, chosen: [], done: false, correct: false });
+  };
+
+  const pickWord = (i) => {
+    if (sentQ.done) return;
+    const word = sentQ.scrambled[i];
+    const newChosen = [...sentQ.chosen, { word, idx: i }];
+    const newScrambled = sentQ.scrambled.map((w, j) => j === i ? null : w);
+    const full = newChosen.map(c => c.word).join(" ");
+    const isDone = newChosen.length === sentQ.parts.length;
+    const isCorrect = isDone && full === sentQ.current.tw;
+    if (isDone) {
+      if (isCorrect) addXP(20, "+20 XP 🏆");
+      setSentQ(q => ({ ...q, chosen: newChosen, scrambled: newScrambled, done: true, correct: isCorrect }));
+    } else {
+      setSentQ(q => ({ ...q, chosen: newChosen, scrambled: newScrambled }));
+    }
+  };
+
+  const removeWord = (i) => {
+    if (sentQ.done) return;
+    const removed = sentQ.chosen[i];
+    const newChosen = sentQ.chosen.filter((_, j) => j !== i);
+    const newScrambled = [...sentQ.scrambled];
+    newScrambled[removed.idx] = removed.word;
+    setSentQ(q => ({ ...q, chosen: newChosen, scrambled: newScrambled }));
+  };
+
+  const nextSent = () => {
+    const sents = sentQ.sents;
+    const s = sents[Math.floor(Math.random() * sents.length)];
+    const parts = s.tw.split(" ");
+    setSentQ({ sents, current: s, parts, scrambled: shuffle(parts), chosen: [], done: false, correct: false });
+  };
+
+  const lv = ["A1", "A2", "B1"];
+  const LEVEL_C = { A1: "#FF6B6B", A2: "#4ECDC4", B1: "#A78BFA" };
+  const filteredUnits = filter === "all" ? ALL_UNITS : ALL_UNITS.filter(u => u.level === filter);
+
+  // ─────────────────────────────── RENDER ──────────────────────────────────
+  return (
+    <div style={S.root}>
+      {toast && <div style={{ ...S.toast, background: toast.ok ? "#22c55e" : "#ef4444" }}>{toast.msg}</div>}
+
+      {/* ══ HOME ═══════════════════════════════════════════════════════════ */}
+      {view === "home" && (
+        <div style={S.page}>
+          <div style={S.hdr}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div>
+                <div style={S.appTitle}>🇬🇭 Twi Lernen</div>
+                <div style={S.levelTag}>{xpLabel} · {prog.xp} XP</div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ background: "#fff7ed", color: "#ea580c", padding: "6px 12px", borderRadius: 20, fontWeight: 700, fontSize: 13 }}>🔥 {prog.streak}</div>
+                <div style={{ background: "#d1fae5", color: "#065f46", padding: "6px 12px", borderRadius: 20, fontWeight: 700, fontSize: 13 }}>{totalMastered}/{totalWords}</div>
+              </div>
+            </div>
+            <div style={S.xpBg}><div style={{ ...S.xpFill, width: xpPct + "%" }} /></div>
+            <div style={{ fontSize: 11, color: "#94a3b8", textAlign: "right", marginTop: 3 }}>
+              {prog.xp} / {xpNext} XP → {xpLabel === "B1" ? "B1 ✓" : lv[lv.indexOf(xpLabel) + 1]}
+            </div>
+          </div>
+
+          <div style={S.filterRow}>
+            {["all", "A1", "A2", "B1"].map(f => (
+              <button key={f} style={{ ...S.filterBtn, background: filter === f ? "#10b981" : "#f1f5f9", color: filter === f ? "#fff" : "#475569" }}
+                onClick={() => setFilter(f)}>{f === "all" ? "Alle" : f}</button>
+            ))}
+          </div>
+
+          <div style={S.scroll}>
+            {lv.filter(l => filter === "all" || filter === l).map(lv => (
+              <div key={lv} style={{ marginBottom: 24 }}>
+                <div style={{ fontWeight: 800, fontSize: 12, color: LEVEL_C[lv], letterSpacing: 1, textTransform: "uppercase", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: LEVEL_C[lv], display: "inline-block" }} />
+                  Niveau {lv}
+                </div>
+                {filteredUnits.filter(u => u.level === lv).map(u => {
+                  const mc = mastCount(u.id);
+                  const pct = Math.round((mc / u.words.length) * 100);
+                  return (
+                    <div key={u.id} style={{ ...S.unitCard, borderLeft: `4px solid ${u.color}` }}
+                      onClick={() => { setUnit(u); setView("unit"); }}>
+                      <span style={{ fontSize: 30 }}>{u.emoji}</span>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: 15, color: "#1e293b" }}>{u.title}</div>
+                        <div style={{ fontSize: 12, color: "#94a3b8" }}>{u.words.length} Wörter · {u.sentences?.length || 0} Sätze</div>
+                        <div style={S.barBg}><div style={{ ...S.barFill, width: pct + "%", background: pct === 100 ? "#22c55e" : u.color }} /></div>
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: 15, color: pct === 100 ? "#22c55e" : u.color, minWidth: 36, textAlign: "right" }}>
+                        {pct === 100 ? "✓" : pct + "%"}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            <div style={{ height: 90 }} />
+          </div>
+
+          <div style={S.nav}>
+            {[["📚", "Lernen", () => {}], ["ℹ️", "Über Twi", () => setView("info")], ["📊", "Stats", () => setView("stats")]].map(([ic, lb, fn]) => (
+              <button key={lb} style={S.navBtn} onClick={fn}>
+                <div style={{ fontSize: 22 }}>{ic}</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b" }}>{lb}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ══ UNIT DETAIL ════════════════════════════════════════════════════ */}
+      {view === "unit" && unit && (
+        <div style={S.page}>
+          <div style={{ ...S.hero, background: unit.color }}>
+            <button style={S.backBtnW} onClick={() => setView("home")}>‹</button>
+            <div style={{ fontSize: 56, marginBottom: 6 }}>{unit.emoji}</div>
+            <div style={{ fontSize: 24, fontWeight: 900, color: "#fff" }}>{unit.title}</div>
+            <div style={{ background: "rgba(255,255,255,0.25)", borderRadius: 20, padding: "4px 14px", fontSize: 13, color: "#fff", marginTop: 6 }}>
+              {unit.level} · {unit.words.length} Wörter · {unit.sentences?.length || 0} Sätze
+            </div>
+          </div>
+
+          <div style={S.scroll}>
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontWeight: 700, fontSize: 12, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>LERNRICHTUNG</div>
+              <div style={{ display: "flex", background: "#f1f5f9", borderRadius: 14, padding: 4, gap: 4 }}>
+                <button onClick={() => setLearnDir("tw2de")} style={{ flex: 1, border: "none", borderRadius: 10, padding: "10px 8px", fontWeight: 700, fontSize: 13, cursor: "pointer", background: learnDir === "tw2de" ? "#fff" : "transparent", color: learnDir === "tw2de" ? unit.color : "#64748b", boxShadow: learnDir === "tw2de" ? "0 1px 6px rgba(0,0,0,0.10)" : "none", transition: "all 0.2s" }}>
+                  🇬🇭 Twi → 🇩🇪 Deutsch
+                </button>
+                <button onClick={() => setLearnDir("de2tw")} style={{ flex: 1, border: "none", borderRadius: 10, padding: "10px 8px", fontWeight: 700, fontSize: 13, cursor: "pointer", background: learnDir === "de2tw" ? "#fff" : "transparent", color: learnDir === "de2tw" ? unit.color : "#64748b", boxShadow: learnDir === "de2tw" ? "0 1px 6px rgba(0,0,0,0.10)" : "none", transition: "all 0.2s" }}>
+                  🇩🇪 Deutsch → 🇬🇭 Twi
+                </button>
+              </div>
+            </div>
+
+            <div style={{ fontWeight: 700, fontSize: 13, color: "#64748b", marginBottom: 12 }}>ÜBUNGSMODI</div>
+            <div style={S.modeGrid}>
+              {[
+                { icon: "🃏", label: "Karteikarten", fn: () => { setCardI(0); setFlipped(false); setView("flash"); } },
+                { icon: "✅", label: "Quiz",         fn: () => { makeQuiz(unit, learnDir); setView("quiz"); } },
+                { icon: "🖼️", label: "Bilder-Quiz",  fn: () => { makeImgQuiz(unit); setView("img"); } },
+                { icon: "🔀", label: "Satz bauen",   fn: () => { makeSentQ(unit); setView("sentence"); } },
+              ].map(m => (
+                <button key={m.label} style={{ ...S.modeBtn, borderColor: unit.color }} onClick={m.fn}>
+                  <span style={{ fontSize: 30 }}>{m.icon}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#334155" }}>{m.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ fontWeight: 700, fontSize: 13, color: "#64748b", marginTop: 20, marginBottom: 10 }}>WORTLISTE</div>
+            {unit.words.map((w, i) => {
+              const m = prog.mastered[unit.id]?.[i];
+              return (
+                <div key={i} style={S.wordRow}>
+                  <span style={{ ...S.dot, background: m === "easy" ? "#22c55e" : m ? unit.color : "#e2e8f0" }} />
+                  <span style={{ fontSize: 20, width: 30 }}>{w.img}</span>
+                  <div style={{ flex: 1 }}>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: "#1e293b" }}>{w.tw}</span>
+                    <span style={{ color: "#94a3b8", fontSize: 12 }}> · [{w.pron}]</span>
+                  </div>
+                  <span style={{ color: "#10b981", fontWeight: 600, fontSize: 13 }}>{w.de}</span>
+                </div>
+              );
+            })}
+
+            {unit.sentences?.length > 0 && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 13, color: "#64748b", marginTop: 20, marginBottom: 10 }}>BEISPIELSÄTZE</div>
+                {unit.sentences.map((s, i) => (
+                  <div key={i} style={S.sentBox}>
+                    <div style={{ fontWeight: 700, color: "#1e293b", fontSize: 14 }}>{s.tw}</div>
+                    <div style={{ color: "#64748b", fontSize: 13, marginTop: 3, fontStyle: "italic" }}>{s.de}</div>
+                  </div>
+                ))}
+              </>
+            )}
+            <div style={{ height: 40 }} />
+          </div>
+        </div>
+      )}
+
+      {/* ══ FLASHCARDS ══════════════════════════════════════════════════════ */}
+      {view === "flash" && unit && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => setView("unit")}>‹ Zurück</button>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <span style={S.prog}>{cardI + 1} / {unit.words.length}</span>
+              <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>{learnDir === "tw2de" ? "🇬🇭 → 🇩🇪" : "🇩🇪 → 🇬🇭"}</span>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 4, justifyContent: "center", padding: "10px 16px", flexWrap: "wrap" }}>
+            {unit.words.map((_, i) => (
+              <div key={i} style={{ width: i === cardI ? 12 : 8, height: i === cardI ? 12 : 8, borderRadius: "50%", background: i < cardI ? "#22c55e" : i === cardI ? unit.color : "#e2e8f0", transition: "all 0.3s" }} />
+            ))}
+          </div>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "10px 20px" }}>
+            <div onClick={() => setFlipped(f => !f)}
+              style={{ width: "100%", minHeight: 260, borderRadius: 28, background: flipped ? "#1e293b" : unit.color, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 10px 40px rgba(0,0,0,0.15)", padding: 28, transition: "background 0.35s" }}>
+              {!flipped ? (
+                learnDir === "tw2de" ? (
+                  <>
+                    <div style={{ fontSize: 56, marginBottom: 8 }}>{unit.words[cardI].img}</div>
+                    <div style={{ fontSize: 38, fontWeight: 900, color: "#fff", marginBottom: 6, textAlign: "center" }}>{unit.words[cardI].tw}</div>
+                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", fontStyle: "italic" }}>[{unit.words[cardI].pron}]</div>
+                    <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 20 }}>👆 Tippe zum Umdrehen</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 56, marginBottom: 8 }}>{unit.words[cardI].img}</div>
+                    <div style={{ fontSize: 34, fontWeight: 900, color: "#fff", marginBottom: 6, textAlign: "center" }}>{unit.words[cardI].de}</div>
+                    <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 20 }}>👆 Tippe zum Umdrehen</div>
+                  </>
+                )
+              ) : (
+                learnDir === "tw2de" ? (
+                  <>
+                    <div style={{ fontSize: 40, fontWeight: 900, color: "#fff", textAlign: "center" }}>{unit.words[cardI].de}</div>
+                    <div style={{ fontSize: 18, color: "rgba(255,255,255,0.7)", marginTop: 10 }}>{unit.words[cardI].tw}</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 38, fontWeight: 900, color: "#fff", marginBottom: 6, textAlign: "center" }}>{unit.words[cardI].tw}</div>
+                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", fontStyle: "italic" }}>[{unit.words[cardI].pron}]</div>
+                  </>
+                )
+              )}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 10, padding: "16px 20px 30px" }}>
+            {[["hard", "😣 Schwer", "#fee2e2", "#ef4444"], ["ok", "🤔 OK", "#fef9c3", "#ca8a04"], ["easy", "😄 Leicht", "#dcfce7", "#16a34a"]].map(([d, l, bg, c]) => (
+              <button key={d} style={{ flex: 1, background: bg, color: c, border: "none", borderRadius: 16, padding: "14px 6px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                onClick={() => markCard(d)}>{l}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ══ QUIZ ════════════════════════════════════════════════════════════ */}
+      {view === "quiz" && unit && quizQ && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => { setView("unit"); setQuizQ(null); }}>‹ Zurück</button>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <span style={S.prog}>{quizQ.idx + 1}/{quizQ.words.length}</span>
+              <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>{quizQ.dir === "tw2de" ? "🇬🇭 → 🇩🇪" : "🇩🇪 → 🇬🇭"}</span>
+            </div>
+          </div>
+          {quizQ.done ? (
+            <div style={S.donePage}>
+              <div style={{ fontSize: 80 }}>{quizQ.score >= quizQ.words.length * 0.8 ? "🏆" : "💪"}</div>
+              <div style={{ fontSize: 44, fontWeight: 900, color: "#1e293b" }}>{quizQ.score}/{quizQ.words.length}</div>
+              <div style={{ color: "#64748b", fontSize: 18, margin: "8px 0 28px" }}>
+                {quizQ.score >= quizQ.words.length * 0.8 ? "Ausgezeichnet!" : "Weiter üben!"}
+              </div>
+              <button style={{ ...S.bigBtn, background: unit.color }} onClick={() => makeQuiz(unit, quizQ.dir)}>🔄 Nochmal</button>
+              <button style={{ ...S.bigBtn, background: "#64748b", marginTop: 10 }} onClick={() => { setView("unit"); setQuizQ(null); }}>← Zurück</button>
+            </div>
+          ) : (
+            <div style={{ flex: 1, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12, overflowY: "auto" }}>
+              <div style={{ background: "#fff", borderRadius: 22, padding: 24, border: `2px solid ${unit.color}`, textAlign: "center" }}>
+                <div style={{ fontSize: 44, marginBottom: 8 }}>{quizQ.current.img}</div>
+                {quizQ.dir === "tw2de" ? (
+                  <>
+                    <div style={{ fontSize: 32, fontWeight: 900, color: "#1e293b" }}>{quizQ.current.tw}</div>
+                    <div style={{ fontSize: 12, color: "#94a3b8", fontStyle: "italic" }}>[{quizQ.current.pron}]</div>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 28, fontWeight: 900, color: "#1e293b" }}>{quizQ.current.de}</div>
+                )}
+              </div>
+              <div style={{ fontSize: 13, color: "#64748b", fontWeight: 600 }}>
+                {quizQ.dir === "tw2de" ? "Was bedeutet das auf Deutsch?" : "Wie sagt man das auf Twi?"}
+              </div>
+              {quizQ.opts.map((opt, i) => {
+                const isCorrect = opt.de === quizQ.current.de;
+                const isSelected = quizQ.answered?.de === opt.de;
+                let bg = "#f8fafc", bc = "#e2e8f0", col = "#1e293b";
+                if (quizQ.answered) {
+                  if (isCorrect) { bg = "#dcfce7"; bc = "#22c55e"; col = "#166534"; }
+                  else if (isSelected) { bg = "#fee2e2"; bc = "#ef4444"; col = "#991b1b"; }
+                }
+                return (
+                  <button key={i} style={{ background: bg, border: `2px solid ${bc}`, color: col, borderRadius: 16, padding: "16px 18px", fontSize: 15, fontWeight: 600, textAlign: "left", cursor: "pointer", transition: "all 0.15s" }}
+                    onClick={() => answerQuiz(opt)}>
+                    {quizQ.answered && isCorrect ? "✓ " : quizQ.answered && isSelected ? "✗ " : ""}
+                    {quizQ.dir === "tw2de" ? opt.de : `${opt.tw} [${opt.pron}]`}
+                  </button>
+                );
+              })}
+              <div style={{ textAlign: "center", color: "#94a3b8", fontSize: 13 }}>⭐ {quizQ.score} Punkte</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ══ BILD-QUIZ ═══════════════════════════════════════════════════════ */}
+      {view === "img" && unit && imgQ && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => { setView("unit"); setImgQ(null); }}>‹ Zurück</button>
+            <span style={S.prog}>{imgQ.idx + 1}/{imgQ.pool.length}</span>
+          </div>
+          {imgQ.done ? (
+            <div style={S.donePage}>
+              <div style={{ fontSize: 80 }}>🖼️</div>
+              <div style={{ fontSize: 44, fontWeight: 900, color: "#1e293b" }}>{imgQ.score}/{imgQ.pool.length}</div>
+              <div style={{ color: "#64748b", fontSize: 18, margin: "8px 0 28px" }}>Bilder-Quiz fertig!</div>
+              <button style={{ ...S.bigBtn, background: unit.color }} onClick={() => makeImgQuiz(unit)}>🔄 Nochmal</button>
+              <button style={{ ...S.bigBtn, background: "#64748b", marginTop: 10 }} onClick={() => { setView("unit"); setImgQ(null); }}>← Zurück</button>
+            </div>
+          ) : (
+            <div style={{ flex: 1, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ background: `${unit.color}22`, borderRadius: 28, padding: "40px 20px", textAlign: "center", border: `3px solid ${unit.color}` }}>
+                <div style={{ fontSize: 88 }}>{imgQ.current.img}</div>
+                <div style={{ fontSize: 13, color: unit.color, fontWeight: 700, marginTop: 12 }}>Was ist das auf Deutsch?</div>
+              </div>
+              {imgQ.opts.map((opt, i) => {
+                const isCorrect = opt.de === imgQ.current.de;
+                const isSel = imgQ.answered?.de === opt.de;
+                let bg = "#f8fafc", bc = "#e2e8f0", col = "#1e293b";
+                if (imgQ.answered) {
+                  if (isCorrect) { bg = "#dcfce7"; bc = "#22c55e"; col = "#166534"; }
+                  else if (isSel) { bg = "#fee2e2"; bc = "#ef4444"; col = "#991b1b"; }
+                }
+                return (
+                  <button key={i} style={{ background: bg, border: `2px solid ${bc}`, color: col, borderRadius: 16, padding: "18px", fontSize: 15, fontWeight: 600, textAlign: "center", cursor: "pointer" }}
+                    onClick={() => answerImg(opt)}>
+                    {imgQ.answered && isCorrect ? "✓ " : imgQ.answered && isSel ? "✗ " : ""}
+                    {opt.de}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ══ SATZ BAUEN ══════════════════════════════════════════════════════ */}
+      {view === "sentence" && unit && sentQ && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => setView("unit")}>‹ Zurück</button>
+            <span style={S.prog}>Satz bauen 🔀</span>
+          </div>
+          <div style={{ flex: 1, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ background: "#f1f5f9", borderRadius: 18, padding: "20px", textAlign: "center", border: "2px solid #e2e8f0" }}>
+              <div style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700, marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.5 }}>Übersetze ins Twi:</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: "#1e293b" }}>{sentQ.current.de}</div>
+            </div>
+
+            <div style={{ minHeight: 60, background: "#fff", borderRadius: 18, border: `2px dashed ${sentQ.done ? (sentQ.correct ? "#22c55e" : "#ef4444") : unit.color}`, padding: "14px 14px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              {sentQ.chosen.length === 0 && <span style={{ color: "#cbd5e1", fontSize: 14 }}>Tippe auf Wörter unten...</span>}
+              {sentQ.chosen.map((c, i) => (
+                <button key={i} style={{ background: unit.color, color: "#fff", border: "none", borderRadius: 10, padding: "8px 14px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}
+                  onClick={() => removeWord(i)}>{c.word}</button>
+              ))}
+            </div>
+
+            {sentQ.done && (
+              <div style={{ background: sentQ.correct ? "#dcfce7" : "#fee2e2", borderRadius: 14, padding: "14px 18px", textAlign: "center" }}>
+                <div style={{ fontWeight: 700, fontSize: 16, color: sentQ.correct ? "#166534" : "#991b1b" }}>
+                  {sentQ.correct ? "✓ Richtig! +20 XP" : "✗ Falsch"}
+                </div>
+                {!sentQ.correct && <div style={{ color: "#ef4444", fontSize: 13, marginTop: 4 }}>Richtig: {sentQ.current.tw}</div>}
+                <button style={{ marginTop: 12, background: unit.color, color: "#fff", border: "none", borderRadius: 14, padding: "12px 28px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+                  onClick={nextSent}>Nächster Satz →</button>
+              </div>
+            )}
+
+            {!sentQ.done && (
+              <div style={{ background: "#f8fafc", borderRadius: 18, padding: "16px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 700, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.5 }}>Wörter</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {sentQ.scrambled.map((w, i) => w && (
+                    <button key={i} style={{ background: "#fff", color: "#334155", border: "2px solid #e2e8f0", borderRadius: 10, padding: "8px 14px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+                      onClick={() => pickWord(i)}>{w}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ══ ÜBER TWI (statt Alphabet) ════════════════════════════════════════ */}
+      {view === "info" && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => setView("home")}>‹ Zurück</button>
+            <span style={{ fontWeight: 700, fontSize: 16 }}>Über Twi</span>
+          </div>
+          <div style={S.scroll}>
+            <div style={{ background: "#d1fae5", borderRadius: 18, padding: 18, marginBottom: 16 }}>
+              <div style={{ fontWeight: 800, fontSize: 16, color: "#065f46", marginBottom: 6 }}>🇬🇭 Was ist Twi?</div>
+              <div style={{ fontSize: 14, color: "#334155", lineHeight: 1.6 }}>
+                Twi (auch Akan-Twi) ist eine Sprache der Akan-Völker in Ghana. Es ist die meistgesprochene Muttersprache des Landes mit über 9 Millionen Sprechern. Wichtige Dialekte sind Asante-Twi und Fante-Twi.
+              </div>
+            </div>
+
+            <div style={{ fontWeight: 700, fontSize: 13, color: "#10b981", marginBottom: 10, textTransform: "uppercase", letterSpacing: 1 }}>Aussprache-Tipps</div>
+            {[
+              ["ɛ", "offenes e", "wie in 'ärger'"],
+              ["ɔ", "offenes o", "wie in 'Hof' (breit)"],
+              ["ʊ", "kurzes u", "wie in 'und'"],
+              ["kʷ", "labialisiertes k", "k mit Lippenrundung"],
+              ["dʷ", "labialisiertes d", "d mit Lippenrundung"],
+              ["tʃ", "ch-Laut", "wie in 'tschüss'"],
+              ["dʒ", "dsch-Laut", "wie in 'Dschungel'"],
+              ["Töne", "Twi ist eine Tonsprache", "Hoch-, Mittel- und Tiefton verändern die Bedeutung"],
+              ["ŋ", "ng-Laut", "wie in 'singen'"],
+              ["hw", "wh-Laut", "w mit Hauch"],
+            ].map(([sym, name, desc]) => (
+              <div key={sym} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid #f1f5f9" }}>
+                <div style={{ width: 46, height: 46, borderRadius: 12, background: "linear-gradient(135deg,#10b981,#34d399)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900, color: "#fff", flexShrink: 0 }}>{sym}</div>
+                <div style={{ width: 80, fontWeight: 700, fontSize: 14, color: "#334155" }}>{name}</div>
+                <div style={{ flex: 1, fontSize: 13, color: "#64748b", fontStyle: "italic" }}>{desc}</div>
+              </div>
+            ))}
+
+            <div style={{ marginTop: 20, background: "#fef3c7", borderRadius: 18, padding: 18 }}>
+              <div style={{ fontWeight: 800, fontSize: 14, color: "#92400e", marginBottom: 8 }}>💡 Nützliche Wörter kennen</div>
+              <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.7 }}>
+                <b>Akwaaba</b> = Willkommen (eines der bekanntesten Twi-Wörter)<br/>
+                <b>Medaase</b> = Danke (formell)<br/>
+                <b>Meda wo ase</b> = Danke (direkt: "Ich liege unter dir")<br/>
+                <b>Ɛyɛ</b> = Es ist gut / OK<br/>
+                <b>Yɛbɛhyia bio</b> = Bis bald (wörtl.: "Wir werden uns wieder treffen")
+              </div>
+            </div>
+            <div style={{ height: 40 }} />
+          </div>
+        </div>
+      )}
+
+      {/* ══ STATS ═══════════════════════════════════════════════════════════ */}
+      {view === "stats" && (
+        <div style={S.page}>
+          <div style={S.topBar}>
+            <button style={S.backBtn} onClick={() => setView("home")}>‹ Zurück</button>
+            <span style={{ fontWeight: 700, fontSize: 16 }}>Dein Fortschritt</span>
+          </div>
+          <div style={S.scroll}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+              {[
+                ["🔥", prog.streak, "Tage-Serie", "#fef3c7"],
+                ["⭐", prog.xp, "XP gesamt", "#d1fae5"],
+                ["✅", totalMastered, "Wörter gemeistert", "#dcfce7"],
+                ["📚", ALL_UNITS.filter(u => mastCount(u.id) === u.words.length).length + "/" + ALL_UNITS.length, "Units fertig", "#fce7f3"],
+              ].map(([ic, v, l, bg]) => (
+                <div key={l} style={{ background: bg, borderRadius: 18, padding: 16, textAlign: "center" }}>
+                  <div style={{ fontSize: 30, marginBottom: 4 }}>{ic}</div>
+                  <div style={{ fontSize: 26, fontWeight: 900, color: "#1e293b" }}>{v}</div>
+                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{l}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: "#94a3b8", marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>Fortschritt pro Unit</div>
+            {ALL_UNITS.map(u => {
+              const mc = mastCount(u.id);
+              const pct = Math.round((mc / u.words.length) * 100);
+              return (
+                <div key={u.id} style={{ marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
+                    <span>{u.emoji} {u.title} <span style={{ color: "#94a3b8", fontSize: 11 }}>({u.level})</span></span>
+                    <span style={{ fontWeight: 700, color: pct === 100 ? "#22c55e" : u.color }}>{mc}/{u.words.length}</span>
+                  </div>
+                  <div style={{ ...S.barBg, height: 8 }}><div style={{ ...S.barFill, width: pct + "%", background: pct === 100 ? "#22c55e" : u.color }} /></div>
+                </div>
+              );
+            })}
+            <div style={{ marginTop: 24, textAlign: "center" }}>
+              <button style={{ background: "#fee2e2", color: "#ef4444", border: "none", borderRadius: 14, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}
+                onClick={() => { if (window.confirm("Wirklich alle Daten löschen?")) { setProg(defState()); showToast("Zurückgesetzt", false); } }}>
+                🗑️ Fortschritt löschen
+              </button>
+            </div>
+            <div style={{ height: 40 }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── STYLES ───────────────────────────────────────────────────────────────────
+const S = {
+  root: { fontFamily: "'Nunito','Segoe UI',sans-serif", background: "#f8fafc", minHeight: "100vh", maxWidth: 440, margin: "0 auto" },
+  page: { display: "flex", flexDirection: "column", minHeight: "100vh" },
+  toast: { position: "fixed", top: 20, left: "50%", transform: "translateX(-50%)", color: "#fff", fontWeight: 800, fontSize: 15, padding: "10px 24px", borderRadius: 30, zIndex: 9999, boxShadow: "0 4px 20px rgba(0,0,0,0.25)", whiteSpace: "nowrap" },
+  hdr: { background: "#fff", padding: "20px 18px 14px", borderBottom: "1px solid #e2e8f0" },
+  appTitle: { fontSize: 28, fontWeight: 900, color: "#1e293b" },
+  levelTag: { fontSize: 13, color: "#10b981", fontWeight: 700, marginTop: 2 },
+  xpBg: { background: "#e2e8f0", borderRadius: 10, height: 10, overflow: "hidden" },
+  xpFill: { height: "100%", background: "linear-gradient(90deg,#10b981,#34d399)", borderRadius: 10, transition: "width 0.6s ease" },
+  filterRow: { display: "flex", gap: 8, padding: "12px 18px", background: "#fff", borderBottom: "1px solid #f1f5f9" },
+  filterBtn: { border: "none", borderRadius: 20, padding: "7px 16px", fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s" },
+  scroll: { flex: 1, overflowY: "auto", padding: "16px 18px 0" },
+  unitCard: { background: "#fff", borderRadius: 16, padding: "14px 14px", marginBottom: 10, display: "flex", alignItems: "center", gap: 12, boxShadow: "0 1px 6px rgba(0,0,0,0.06)", cursor: "pointer" },
+  barBg: { background: "#e2e8f0", borderRadius: 6, height: 5, marginTop: 6, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: 6, transition: "width 0.5s" },
+  nav: { position: "sticky", bottom: 0, background: "#fff", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "space-around", padding: "10px 0 18px" },
+  navBtn: { background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 },
+  hero: { padding: "50px 20px 28px", display: "flex", flexDirection: "column", alignItems: "center", color: "#fff", position: "relative" },
+  backBtnW: { position: "absolute", top: 14, left: 14, background: "rgba(255,255,255,0.25)", border: "none", color: "#fff", fontSize: 26, fontWeight: 700, width: 42, height: 42, borderRadius: 12, cursor: "pointer" },
+  modeGrid: { display: "flex", gap: 10, marginBottom: 4 },
+  modeBtn: { flex: 1, background: "#fff", border: "2px solid", borderRadius: 16, padding: "14px 6px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 },
+  wordRow: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid #f8fafc" },
+  dot: { width: 10, height: 10, borderRadius: "50%", flexShrink: 0 },
+  sentBox: { background: "#f8fafc", borderRadius: 14, padding: "14px 16px", marginBottom: 8, borderLeft: "3px solid #10b981" },
+  topBar: { background: "#fff", padding: "16px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0" },
+  backBtn: { background: "none", border: "none", fontSize: 17, color: "#10b981", fontWeight: 700, cursor: "pointer" },
+  prog: { fontWeight: 700, fontSize: 15, color: "#475569" },
+  donePage: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, gap: 4 },
+  bigBtn: { width: "100%", border: "none", borderRadius: 16, padding: 16, color: "#fff", fontWeight: 800, fontSize: 16, cursor: "pointer" },
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
